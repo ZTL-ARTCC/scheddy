@@ -247,3 +247,29 @@ test('My Bookings labels the link "Cancel"', async ({ page, loginAs }) => {
 	await page.getByRole('button', { name: 'Open menu' }).first().click();
 	await expect(page.getByRole('menuitem', { name: 'Cancel', exact: true })).toBeVisible();
 });
+
+test("a mentor's own pending sessions as a student don't stop them booking others", async ({
+	loginAs,
+	db,
+	pageData,
+	action
+}) => {
+	await giveAvailability(db, U.student.id);
+	// past max_days_ahead, so they can't collide with a bookable slot
+	for (const days of [20, 21])
+		await db.query('INSERT INTO session SET ?', {
+			id: `sess-learn-${days}`,
+			mentor: U.mentor2.id,
+			student: U.mentor.id,
+			type: T.gnd.id,
+			start: DateTime.utc().plus({ days }).toISO(),
+			timezone: 'UTC'
+		});
+	await loginAs('mentor');
+	const slot = (await pageData('/schedule')).slotData[T.twr.id].find(
+		(s: any) => s.mentor === U.student.id
+	);
+	const r = await action('/schedule', book(T.twr.id, slot));
+	expect(r.type).toBe('success');
+	expect(await newSessions(db)).toHaveLength(1);
+});

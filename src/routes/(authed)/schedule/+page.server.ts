@@ -228,7 +228,8 @@ export const actions: Actions = {
 
 		// re-check at submit time; the load-time check is stale across tabs (#116)
 		const maxPending = serverConfig.bookings.max_pending_sessions;
-		if (maxPending > 0 && !event.url.searchParams.has('sessionId')) {
+		// swapped: the booker is the mentor; the student's limit is checked below
+		if (!swapped && maxPending > 0 && !event.url.searchParams.has('sessionId')) {
 			const now = DateTime.utc();
 			const pending = allSessions.filter(
 				(s) => s.student === user.id && DateTime.fromISO(s.start) > now
