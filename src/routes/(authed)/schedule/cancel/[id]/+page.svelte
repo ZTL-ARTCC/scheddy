@@ -49,8 +49,8 @@
 				</div>
 			{:else}
 				<p>
-					As it is within 24 hours of your session time, please contact your mentor directly to
-					cancel.
+					As it is within {data.cancelWindowHours} hours of your session time, please contact your mentor
+					directly to cancel.
 				</p>
 			{/if}
 		</Card.Content>

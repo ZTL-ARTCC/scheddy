@@ -1,7 +1,7 @@
 New session booked
 -------------------
 
-A student has booked an appointment. Here are the details:
+{bookedText}
 -- Session type:  {type}
 -- Date/time:     {startTime}
 -- Timezone:      {timezone}

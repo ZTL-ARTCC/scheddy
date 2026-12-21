@@ -5,7 +5,7 @@ import { roleOf } from '$lib';
 import { db } from '$lib/server/db';
 import { mentors, sessions, sessionTypes, students } from '$lib/server/db/schema';
 import { eq } from 'drizzle-orm';
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { appointment_canceled } from '$lib/emails/student/appointment_canceled';
 import { DateTime } from 'luxon';
 import { sendEmail } from '$lib/email';
@@ -22,9 +22,14 @@ export const load: PageServerLoad = async ({ cookies, params }) => {
 	}
 
 	const sessionTime = DateTime.fromISO(session.start);
-	const canCancel = sessionTime.diffNow().as('hours') > 24;
+	const canCancel = sessionTime.diffNow().as('hours') > serverConfig.bookings.cancel_window_hours;
 
-	return { user, role: roleString(roleOf(user)), canCancel };
+	return {
+		user,
+		role: roleString(roleOf(user)),
+		canCancel,
+		cancelWindowHours: serverConfig.bookings.cancel_window_hours
+	};
 };
 
 export const actions: Actions = {
@@ -42,6 +47,13 @@ export const actions: Actions = {
 
 		if (sessionAndFriends.session.student != user.id) {
 			return redirect(307, '/schedule');
+		}
+
+		if (
+			DateTime.fromISO(sessionAndFriends.session.start).diffNow().as('hours') <=
+			serverConfig.bookings.cancel_window_hours
+		) {
+			return fail(403);
 		}
 
 		const studentEmailContent = appointment_canceled({

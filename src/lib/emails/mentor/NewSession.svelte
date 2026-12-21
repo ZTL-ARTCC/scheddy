@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { NewSessionProps } from './new_session';
 	import { DateTime } from 'luxon';
+	import { serverConfig } from '$lib/config/server';
 
 	let {
 		startTime,
@@ -15,7 +16,9 @@
 	}: NewSessionProps = $props();
 
 	let title = reschedule ? 'Session updated' : 'New session booked';
-	let bookedText = 'A student has booked an appointment. Here are the details:';
+	let bookedText = serverConfig.bookings.students_set_availability
+		? 'This is your confirmation for the session you booked. Here are the details:'
+		: 'A student has booked an appointment. Here are the details:';
 	let updatedText = 'The details for your session has changed.';
 </script>
 

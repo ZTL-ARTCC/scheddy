@@ -5,10 +5,12 @@ import { sessions, sessionTypes, users } from '$lib/server/db/schema';
 import type { DayAvailability, MentorAvailability } from '$lib/availability';
 import { serverConfig } from '$lib/config/server';
 
+// if swapped, `mentors` are students and the returned `mentor` is the student's id
 export function slottificate(
 	sTypes: (typeof sessionTypes.$inferSelect)[],
 	mentors: (typeof users.$inferSelect)[],
-	allSessions: (typeof sessions.$inferSelect)[]
+	allSessions: (typeof sessions.$inferSelect)[],
+	swapped = false
 ): Record<string, { slot: string; mentor: number }[]> {
 	const slotData: Record<string, { slot: Interval; mentor: number }[]> = {};
 
@@ -21,12 +23,16 @@ export function slottificate(
 
 	const sessionsByMentor: Record<number, (typeof sessions.$inferSelect)[]> = {};
 	for (const sess of allSessions) {
-		if (sess.mentor == null) continue;
+		// swapped: a student's slots are blocked by every session they're in, teaching or learning
+		const owners = swapped ? [...new Set([sess.student, sess.mentor])] : [sess.mentor];
+		for (const owner of owners) {
+			if (owner == null) continue;
 
-		if (!sessionsByMentor[sess.mentor]) {
-			sessionsByMentor[sess.mentor] = [];
+			if (!sessionsByMentor[owner]) {
+				sessionsByMentor[owner] = [];
+			}
+			sessionsByMentor[owner].push(sess);
 		}
-		sessionsByMentor[sess.mentor].push(sess);
 	}
 
 	const typelengths: Record<string, number> = {};
@@ -37,12 +43,16 @@ export function slottificate(
 	for (const typ of sTypes) {
 		const slots = [];
 		for (const mentor of mentors) {
-			if (!mentor.bookableSessionTypes) continue;
 			if (!mentor.mentorAvailability) continue;
+			if (swapped) {
+				if (mentor.rating < typ.rating) continue;
+			} else {
+				if (!mentor.bookableSessionTypes) continue;
 
-			const allowedTypes = JSON.parse(mentor.bookableSessionTypes);
-			if (!allowedTypes) continue;
-			if (!allowedTypes.includes(typ.id)) continue;
+				const allowedTypes = JSON.parse(mentor.bookableSessionTypes);
+				if (!allowedTypes) continue;
+				if (!allowedTypes.includes(typ.id)) continue;
+			}
 
 			const availability: MentorAvailability | null = JSON.parse(mentor.mentorAvailability);
 			if (!availability) continue;
