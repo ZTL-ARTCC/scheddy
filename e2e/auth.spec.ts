@@ -1,5 +1,6 @@
 import { test, expect, U } from './fixtures';
 import { DEV_CID } from './env';
+import { DateTime } from 'luxon';
 
 const home = (swapped: boolean) => (swapped ? '/availability' : '/schedule');
 
@@ -212,7 +213,12 @@ test('dashboard greeting follows the time of day', async ({ page, loginAs }) => 
 		[14, 'afternoon'],
 		[20, 'evening']
 	] as const) {
-		await page.clock.setFixedTime(new Date(2030, 0, 1, hour));
+		await page.clock.setFixedTime(
+			DateTime.fromObject(
+				{ year: 2030, month: 1, day: 1, hour },
+				{ zone: 'America/New_York' }
+			).toJSDate()
+		);
 		await page.goto('/dash');
 		await expect(page.getByRole('heading', { name: `Good ${word}, Mike` })).toBeVisible();
 	}

@@ -1,4 +1,4 @@
-import { test, expect, U, T, S, mailText, onlyOff, book, newSessions } from './fixtures';
+import { test, expect, U, T, S, mailText, subject, onlyOff, book, newSessions } from './fixtures';
 import type { Page } from '@playwright/test';
 import { DateTime } from 'luxon';
 
@@ -201,11 +201,11 @@ test('reschedule outside the window moves the session and notifies both', async 
 	expect(row.start).not.toBe(S.upcoming.start);
 	expect(row.mentor).toBe(U.mentor.id);
 	const mails = await mail.wait(2);
-	expect(mails.find((m) => m.to.includes('student@example.com'))!.raw).toMatch(
-		/Subject: Appointment updated/
+	expect(subject(mails.find((m) => m.to.includes('student@example.com'))!)).toMatch(
+		/^Appointment updated/
 	);
-	expect(mails.find((m) => m.to.includes('mentor@example.com'))!.raw).toMatch(
-		/Subject: Session updated/
+	expect(subject(mails.find((m) => m.to.includes('mentor@example.com'))!)).toMatch(
+		/^Session updated/
 	);
 });
 
