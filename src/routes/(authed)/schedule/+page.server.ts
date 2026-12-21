@@ -174,6 +174,22 @@ export const actions: Actions = {
 
 		if (!user.allowBookings) return fail(403, { form });
 
+		// re-check at submit time; the load-time check is stale across tabs (#116)
+		const maxPending = serverConfig.bookings.max_pending_sessions;
+		if (maxPending > 0 && !event.url.searchParams.has('sessionId')) {
+			const now = DateTime.utc();
+			const pending = allSessions.filter(
+				(s) => s.student === user.id && DateTime.fromISO(s.start) > now
+			).length;
+			if (pending >= maxPending) {
+				return setError(
+					form,
+					'sessionType',
+					`You already have the maximum of ${maxPending} pending sessions. Please reload the page.`
+				);
+			}
+		}
+
 		if (!slotData[form.data.sessionType]) {
 			return setError(form, 'sessionType', 'Session type does not exist.');
 		}
