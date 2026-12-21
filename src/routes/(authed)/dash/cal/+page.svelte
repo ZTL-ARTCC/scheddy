@@ -27,6 +27,15 @@
 	const sessions = data.mentorSessions as Session[];
 	// @ts-ignore
 	const backgroundByType = data.backgroundByType as Record<string, string>;
+	// @ts-ignore
+	const backgroundByMentor = data.backgroundByMentor as Record<number, string>;
+
+	let colorBy = $state('type');
+	const colorOf = $derived(
+		colorBy === 'mentor'
+			? (s: Session) => backgroundByMentor[s.session.mentor]
+			: (s: Session) => backgroundByType[s.sessionType.id]
+	);
 
 	const findTimeMarkerPosition = () => {
 		const startOfDay = now.startOf('day');
@@ -42,6 +51,8 @@
 		{selectedWeekStart}
 		{selectedWeekEnd}
 		{view}
+		{colorBy}
+		onColorByChange={(newColorBy: string) => (colorBy = newColorBy)}
 		onViewChange={(newView: string) => (view = newView)}
 		onSelectedDayChange={(newDay: DateTime) => (selectedDay = newDay)}
 	/>
@@ -51,7 +62,7 @@
 		<div class="grid grid-cols-29">
 			<TimeColumn />
 
-			{#key [selectedWeekStart.toISODate(), selectedDay, view]}
+			{#key [selectedWeekStart.toISODate(), selectedDay, view, colorBy]}
 				{#each Array(view === 'week' ? 7 : 1) as _, day}
 					<div
 						class={cn(
@@ -73,7 +84,7 @@
 							<TimeMarker class="z-49" style="top: {findTimeMarkerPosition()}rem;" />
 						{/if}
 						<Events
-							{backgroundByType}
+							{colorOf}
 							user={data.user}
 							{sessions}
 							{view}

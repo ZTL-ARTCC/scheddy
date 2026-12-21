@@ -42,10 +42,18 @@ export const load: PageServerLoad = async ({ cookies }) => {
 		backgroundByType[sType] = backgroundColors[i % backgroundColors.length];
 	}
 
+	const mentorsInSessions = [...new Set(mentorSessions.map((s) => s.session.mentor))];
+	const backgroundByMentor: Record<number, string> = {};
+
+	for (const [i, mentor] of mentorsInSessions.entries()) {
+		backgroundByMentor[mentor] = backgroundColors[i % backgroundColors.length];
+	}
+
 	return {
 		user,
 		mentorSessions,
 		backgroundByType,
+		backgroundByMentor,
 		usersArr: await db.select().from(users),
 		sessionTypesArr: await db.select().from(sessionTypes),
 		breadcrumbs: [{ title: 'Dashboard', url: '/dash' }, { title: 'Facility Calendar' }]
