@@ -75,10 +75,12 @@
 	<div class="flex items-center gap-5">
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
-				<Button variant="outline" class="hover:cursor-pointer">
-					<span>Color by {colorBy === 'mentor' ? 'Mentor' : 'Type'}</span>
-					<ChevronsUpDown class="size-4 mt-0.5 ml-1 opacity-50" />
-				</Button>
+				{#snippet child({ props })}
+					<Button {...props} variant="outline" class="hover:cursor-pointer">
+						<span>Color by {colorBy === 'mentor' ? 'Mentor' : 'Type'}</span>
+						<ChevronsUpDown class="size-4 mt-0.5 ml-1 opacity-50" />
+					</Button>
+				{/snippet}
 			</DropdownMenu.Trigger>
 
 			<DropdownMenu.Content align="center">
@@ -93,10 +95,12 @@
 
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
-				<Button variant="outline" class="hover:cursor-pointer">
-					<span>{view === 'day' ? 'Day' : 'Week'}</span>
-					<ChevronsUpDown class="size-4 mt-0.5 ml-1 opacity-50" />
-				</Button>
+				{#snippet child({ props })}
+					<Button {...props} variant="outline" class="hover:cursor-pointer">
+						<span>{view === 'day' ? 'Day' : 'Week'}</span>
+						<ChevronsUpDown class="size-4 mt-0.5 ml-1 opacity-50" />
+					</Button>
+				{/snippet}
 			</DropdownMenu.Trigger>
 
 			<DropdownMenu.Content align="center">

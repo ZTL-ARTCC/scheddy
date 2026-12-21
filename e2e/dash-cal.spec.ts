@@ -192,9 +192,7 @@ test('students are kept out of calendar pages', async ({ page, loginAs, pageData
 	await expect(page).toHaveURL(/\/schedule$/);
 });
 
-// Bug: the Color by and View dropdown triggers wrap a <button> in a <button>.
 test('calendar header has no nested buttons', async ({ page, loginAs }) => {
-	test.fail();
 	await open(page, 'mentor', loginAs);
 	await expect(page.locator('[data-dropdown-menu-trigger]').first()).toBeVisible();
 	await expect(page.locator('button button')).toHaveCount(0);

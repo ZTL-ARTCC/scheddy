@@ -169,7 +169,7 @@
 				<div class="mt-6">
 					<Button
 						onclick={() => {
-							$formData[dayId].extraRecords.splice(i);
+							$formData[dayId].extraRecords.splice(i, 1);
 							$formData[dayId].extraRecords = $formData[dayId].extraRecords;
 						}}
 						variant="destructive"

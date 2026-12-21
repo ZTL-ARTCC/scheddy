@@ -4,7 +4,7 @@ import { ROLE_MENTOR, ROLE_STAFF } from '$lib/utils';
 import { redirect } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import { mentors, sessions, sessionTypes, students, users } from '$lib/server/db/schema';
-import { eq, gte, inArray, or } from 'drizzle-orm';
+import { eq, gte, or } from 'drizzle-orm';
 import type { PageServerLoad, Actions } from './$types';
 import { DateTime, Interval } from 'luxon';
 import { fail, superValidate } from 'sveltekit-superforms';
@@ -32,18 +32,14 @@ export const load: PageServerLoad = async ({ cookies, params }) => {
 
 	const start = DateTime.fromISO(session.start).setZone(session.timezone);
 
-	let sTypes: (typeof sessionTypes.$inferSelect)[];
+	const allTypes = await db.select().from(sessionTypes);
+	const allowedTypes: string[] = JSON.parse(user.allowedSessionTypes ?? 'null') ?? [];
 
 	// Bypass allowed types if Sr Staff or INS
-	if (roleOf(user) >= ROLE_STAFF || user.rating >= 8) {
-		sTypes = await db.select().from(sessionTypes);
-	} else {
-		const allowedTypes: string[] = user.allowedSessionTypes
-			? JSON.parse(user.allowedSessionTypes)
-			: null;
-
-		sTypes = await db.select().from(sessionTypes).where(inArray(sessionTypes.id, allowedTypes));
-	}
+	const sTypes =
+		roleOf(user) >= ROLE_STAFF || user.rating >= 8
+			? allTypes
+			: allTypes.filter((t) => allowedTypes.includes(t.id));
 
 	const typesMap: Record<string, { name: string; length: number }> = {};
 	for (const type of sTypes) {

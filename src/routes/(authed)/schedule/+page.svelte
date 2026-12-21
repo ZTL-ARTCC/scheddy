@@ -94,7 +94,17 @@
 							<Form.Control>
 								{#snippet children({ props })}
 									<Form.Label>Session Type</Form.Label>
-									<Select.Root type="single" bind:value={$formData.sessionType} name={props.name}>
+									<Select.Root
+										type="single"
+										bind:value={$formData.sessionType}
+										name={props.name}
+										onValueChange={() => {
+											if (data.swapped) {
+												selectedStudent = '';
+												$formData.slot = '';
+											}
+										}}
+									>
 										<Select.Trigger {...props}>
 											{$formData.sessionType && data.sessionMap[$formData.sessionType]
 												? `${data.sessionMap[$formData.sessionType].name} (${data.sessionMap[$formData.sessionType].length} minutes)`

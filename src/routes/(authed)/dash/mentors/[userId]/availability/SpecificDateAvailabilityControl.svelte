@@ -206,7 +206,7 @@
 				<div class="mt-6">
 					<Button
 						onclick={() => {
-							$formData.exceptions[dayId].extraRecords.splice(i);
+							$formData.exceptions[dayId].extraRecords.splice(i, 1);
 							$formData.exceptions[dayId].extraRecords = $formData.exceptions[dayId].extraRecords;
 						}}
 						variant="destructive"

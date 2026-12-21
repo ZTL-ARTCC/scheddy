@@ -15,8 +15,10 @@ export async function GET() {
 		.leftJoin(sessionTypes, eq(sessionTypes.id, sessions.type))
 		.where(and(eq(sessions.reminded, false), eq(sessions.cancelled, false)));
 
+	const now = DateTime.now();
 	const sessWithin24h = sess.filter((u) => {
-		return DateTime.fromISO(u.session.start) <= DateTime.now().plus({ hours: 24 });
+		const start = DateTime.fromISO(u.session.start);
+		return start >= now && start <= now.plus({ hours: 24 });
 	});
 
 	for (const sess of sessWithin24h) {

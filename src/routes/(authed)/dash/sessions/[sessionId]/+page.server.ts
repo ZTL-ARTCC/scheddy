@@ -1,7 +1,7 @@
 import { loadUserData, type SessionAndFriends } from '$lib/userInfo';
 import { roleOf } from '$lib';
 import { ROLE_STAFF } from '$lib/utils';
-import { redirect } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
 import { db } from '$lib/server/db';
 import {
 	mentors,
@@ -42,7 +42,7 @@ export const load: PageServerLoad = async ({ cookies, params }) => {
 		!(
 			user.id == sessionAndFriends.session.student ||
 			user.id == sessionAndFriends.session.mentor ||
-			user.id == transfer[0].newMentor
+			user.id == transfer[0]?.newMentor
 		)
 	) {
 		redirect(307, '/schedule');
@@ -101,8 +101,12 @@ export const actions: Actions = {
 			.from(pendingTransfers)
 			.where(eq(pendingTransfers.sessionId, sessionAndFriends.session.id));
 
-		if (roleOf(user) < ROLE_STAFF && !(user.id == transfer[0].newMentor)) {
+		if (roleOf(user) < ROLE_STAFF && !(user.id == transfer[0]?.newMentor)) {
 			redirect(307, '/schedule');
+		}
+
+		if (transfer.length === 0) {
+			return fail(404);
 		}
 
 		const newMentor = await db.select().from(users).where(eq(users.id, transfer[0].newMentor));
@@ -204,8 +208,12 @@ export const actions: Actions = {
 			.from(pendingTransfers)
 			.where(eq(pendingTransfers.sessionId, sessionAndFriends.session.id));
 
-		if (roleOf(user) < ROLE_STAFF && !(user.id == transfer[0].newMentor)) {
+		if (roleOf(user) < ROLE_STAFF && !(user.id == transfer[0]?.newMentor)) {
 			redirect(307, '/schedule');
+		}
+
+		if (transfer.length === 0) {
+			return fail(404);
 		}
 
 		const oldMentorEmailContent = session_transfer_result({

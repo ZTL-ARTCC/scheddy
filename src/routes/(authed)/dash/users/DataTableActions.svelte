@@ -3,12 +3,25 @@
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as DropdownMenu from '$lib/components/ui/dropdown-menu/index.js';
 	import { toast } from 'svelte-sonner';
+	import { invalidateAll } from '$app/navigation';
 
 	interface Props {
 		id: string;
 		roleOverride: number;
 	}
 	let { id, roleOverride }: Props = $props();
+
+	async function remove() {
+		await fetch('?/remove', {
+			method: 'POST',
+			body: new URLSearchParams({ id: String(id) }).toString(),
+			headers: {
+				'Content-Type': 'application/x-www-form-urlencoded'
+			}
+		});
+		await invalidateAll();
+		toast.success('Removed role override!');
+	}
 </script>
 
 <DropdownMenu.Root>
@@ -36,7 +49,7 @@
 					<a href="/dash/users/set?id={id}&roleOverride={roleOverride}" {...props}> Edit </a>
 				{/snippet}
 			</DropdownMenu.Item>
-			<DropdownMenu.Item>Remove</DropdownMenu.Item>
+			<DropdownMenu.Item onclick={remove}>Remove</DropdownMenu.Item>
 		</DropdownMenu.Group>
 	</DropdownMenu.Content>
 </DropdownMenu.Root>

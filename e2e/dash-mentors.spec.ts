@@ -220,13 +220,11 @@ test.describe('session type permissions', () => {
 		await expect(page.getByRole('switch', { checked: true })).toHaveCount(3);
 	});
 
-	// Bug: inArray(sessionTypes.id, null) produces invalid SQL when allowedSessionTypes is NULL.
 	test('bookable types page works for a mentor with no allowed types', async ({
 		page,
 		loginAs,
 		db
 	}) => {
-		test.fail();
 		await db.query('UPDATE user SET allowedSessionTypes=NULL WHERE id=?', [U.mentor2.id]);
 		await loginAs('staff');
 		expect((await page.goto(`/dash/mentors/${U.mentor2.id}/types/bookable_types`))!.status()).toBe(

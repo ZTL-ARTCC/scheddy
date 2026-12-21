@@ -25,15 +25,12 @@ test.describe('create session', () => {
 		await page.getByRole('spinbutton').nth(1).fill(String(minute));
 	}
 
-	// Bug: the Mentor picker only renders for staff, so the form posts mentor=0; the action saves the
-	// row, then crashes reading mentor[0].firstName (500, no emails).
 	test('mentor creates a session inside their availability', async ({
 		page,
 		loginAs,
 		db,
 		mail
 	}) => {
-		test.fail();
 		await loginAs('mentor');
 		await page.goto('/dash/sessions/create');
 		await expect(page.getByRole('heading', { name: 'Create Session' })).toBeVisible();
@@ -173,8 +170,6 @@ test.describe('create session', () => {
 		loginAs,
 		db
 	}) => {
-		// keep the mentor's own sessions within the allowed types (see the known-bug test below)
-		await db.query("UPDATE session SET type='type-gnd' WHERE mentor=?", [U.mentor.id]);
 		await db.query('UPDATE user SET allowedSessionTypes=? WHERE id=?', [
 			JSON.stringify([T.gnd.id]),
 			U.mentor.id
@@ -189,13 +184,11 @@ test.describe('create session', () => {
 		await expect(page.getByRole('option')).toHaveCount(4);
 	});
 
-	// Bug: rendering reads typesMap[session.type].length for each of the mentor's sessions.
 	test('a mentor whose sessions use a type they may no longer teach can open the page', async ({
 		page,
 		loginAs,
 		db
 	}) => {
-		test.fail();
 		await db.query('UPDATE user SET allowedSessionTypes=? WHERE id=?', [
 			JSON.stringify([T.gnd.id]),
 			U.mentor.id
@@ -204,9 +197,7 @@ test.describe('create session', () => {
 		expect((await page.goto('/dash/sessions/create'))!.status()).toBe(200);
 	});
 
-	// Bug: inArray(sessionTypes.id, null) produces invalid SQL when allowedSessionTypes is NULL.
 	test('a mentor with no allowed types can still open the page', async ({ page, loginAs, db }) => {
-		test.fail();
 		await db.query('UPDATE user SET allowedSessionTypes=NULL WHERE id=?', [U.mentor2.id]);
 		await loginAs('mentor2');
 		const r = await page.goto('/dash/sessions/create');
@@ -269,9 +260,7 @@ test.describe('session details', () => {
 		await expect(page).toHaveURL(/\/schedule$/);
 	});
 
-	// Bug: load reads transfer[0].newMentor when there is no transfer (500 instead of a redirect).
 	test('unrelated mentors are redirected', async ({ page, loginAs }) => {
-		test.fail();
 		await loginAs('mentor2');
 		await page.goto(`/dash/sessions/${S.upcoming.id}`);
 		await expect(page).toHaveURL(/\/schedule$/);
@@ -342,6 +331,11 @@ test.describe('session details', () => {
 			expect((await action(`/dash/sessions/${S.transfer.id}?/${a}`)).type).toBe('redirect');
 		const [t] = (await db.query('SELECT * FROM transfers')) as any;
 		expect(t).toHaveLength(1);
+	});
+	test('accept and decline without a pending transfer are refused', async ({ loginAs, action }) => {
+		await loginAs('staff');
+		for (const a of ['accept', 'decline'])
+			expect((await action(`/dash/sessions/${S.upcoming.id}?/${a}`)).status).toBe(404);
 	});
 });
 
@@ -484,9 +478,7 @@ test.describe('transfer session', () => {
 	});
 });
 
-// Bug: create and edit schemas accept any hour/minute.
 test('create and edit reject out-of-range times', async ({ loginAs, db, action }) => {
-	test.fail();
 	await loginAs('staff');
 	const base = {
 		date: isoDay(3),

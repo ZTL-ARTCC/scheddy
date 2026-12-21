@@ -48,14 +48,13 @@ test('role overrides: list, edit, add', async ({ page, loginAs, db }) => {
 	expect(row.roleOverride).toBe(20);
 });
 
-// Bug: the Remove menu item has no handler; the `remove` action is unreachable from the UI.
 test('role overrides: remove from the list', async ({ page, loginAs, db }) => {
-	test.fail();
 	await loginAs('staff');
 	await page.goto('/dash/users');
 	await page.locator('tbody tr').first().getByRole('button', { name: 'Open menu' }).click();
 	await page.getByRole('menuitem', { name: 'Remove' }).click();
-	await expect(page.locator('tbody tr')).toHaveCount(0);
+	await expect(page.getByText('Removed role override!')).toBeVisible();
+	await expect(page.locator('tbody tr')).toHaveText(['No results.']);
 	const [[row]] = (await db.query('SELECT roleOverride FROM user WHERE id=?', [
 		U.override.id
 	])) as any;

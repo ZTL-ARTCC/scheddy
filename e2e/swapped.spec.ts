@@ -88,9 +88,7 @@ test('mentor books a student through the UI: type, then student, then time', asy
 	expect(mt).toContain('This is your confirmation for the session you booked');
 });
 
-// Bug: the Session Type select has no onValueChange reset, so the old student stays selected.
 test('changing the type clears the chosen student', async ({ page, loginAs, db }) => {
-	test.fail();
 	await giveAvailability(db, U.student.id);
 	await loginAs('mentor');
 	await page.goto('/schedule');

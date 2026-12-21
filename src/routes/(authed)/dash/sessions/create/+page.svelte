@@ -124,14 +124,14 @@
 		});
 
 		const start = sessionDate.set({ hour: $formData.hour, minute: $formData.minute });
-		const end = start.plus({ minutes: data.typesMap[$formData.type].length });
+		const end = start.plus({ minutes: data.typeLengths[$formData.type] ?? 0 });
 
 		for (const session of data.mentorSessions) {
 			const sessionStart = DateTime.fromISO(session.start, {
 				zone: session.timezone
 			});
 
-			const sessionEnd = sessionStart.plus({ minutes: data.typesMap[session.type].length });
+			const sessionEnd = sessionStart.plus({ minutes: data.typeLengths[session.type] });
 			const sessionInterval = Interval.fromDateTimes(sessionStart, sessionEnd);
 
 			if (sessionInterval.contains(start) || sessionInterval.contains(end)) {

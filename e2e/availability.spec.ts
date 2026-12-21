@@ -141,8 +141,6 @@ test('availability form rejects invalid times', async ({ loginAs, action, swappe
 });
 
 test('removing an extra slot removes only that slot', async ({ page, loginAs, swapped }) => {
-	test.fail();
-	// Bug: the trash button calls extraRecords.splice(i) with no count, dropping every later slot too.
 	await loginAs('mentor');
 	await page.goto(pathFor(swapped, U.mentor.id));
 	const monday = page

@@ -117,9 +117,7 @@ test('sendReminderEmails reminds sessions within 24h once', async ({ api, db, ma
 	expect(await mail.list()).toHaveLength(1);
 });
 
-// Bug: sessions that already started are still reminded.
 test('sendReminderEmails skips past sessions', async ({ api, db, mail }) => {
-	test.fail();
 	await api('/api/sendReminderEmails');
 	expect((await mail.wait(1)).map((m) => m.to)).toEqual([['obs@example.com']]);
 	const [[row]] = (await db.query('SELECT reminded FROM session WHERE id=?', [S.past.id])) as any;
