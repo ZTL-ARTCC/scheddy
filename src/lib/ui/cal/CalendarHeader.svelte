@@ -16,6 +16,8 @@
 		selectedWeekStart: DateTime;
 		selectedWeekEnd: DateTime;
 		view: string;
+		colorBy: string;
+		onColorByChange: (newColorBy: string) => void;
 		onViewChange: (newView: string) => void;
 		onSelectedDayChange: (newDay: DateTime) => void;
 	}
@@ -25,6 +27,8 @@
 		selectedWeekStart,
 		selectedWeekEnd,
 		view,
+		colorBy,
+		onColorByChange,
 		onViewChange,
 		onSelectedDayChange,
 		class: className,
@@ -69,6 +73,24 @@
 	</div>
 
 	<div class="flex items-center gap-5">
+		<DropdownMenu.Root>
+			<DropdownMenu.Trigger>
+				<Button variant="outline" class="hover:cursor-pointer">
+					<span>Color by {colorBy === 'mentor' ? 'Mentor' : 'Type'}</span>
+					<ChevronsUpDown class="size-4 mt-0.5 ml-1 opacity-50" />
+				</Button>
+			</DropdownMenu.Trigger>
+
+			<DropdownMenu.Content align="center">
+				<DropdownMenu.Item class="cursor-pointer" onclick={() => onColorByChange?.('type')}>
+					Session Type
+				</DropdownMenu.Item>
+				<DropdownMenu.Item class="cursor-pointer" onclick={() => onColorByChange?.('mentor')}>
+					Mentor
+				</DropdownMenu.Item>
+			</DropdownMenu.Content>
+		</DropdownMenu.Root>
+
 		<DropdownMenu.Root>
 			<DropdownMenu.Trigger>
 				<Button variant="outline" class="hover:cursor-pointer">

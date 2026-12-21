@@ -15,7 +15,7 @@
 		date: string;
 		selectedWeekStart: DateTime;
 		day: number;
-		backgroundByType: Record<string, string>;
+		colorOf: (session: Session) => string;
 	}
 
 	let {
@@ -25,7 +25,7 @@
 		date,
 		selectedWeekStart,
 		day,
-		backgroundByType,
+		colorOf,
 		class: className,
 		...restProps
 	}: Props = $props();
@@ -52,7 +52,7 @@
 
 	const selectedDateISO = view === 'week' ? cellDate.toISODate()! : date;
 
-	const styledSessions = getStyledSessions(sessionsToday, selectedDateISO, backgroundByType);
+	const styledSessions = getStyledSessions(sessionsToday, selectedDateISO, colorOf);
 </script>
 
 <div class={className} {...restProps}>

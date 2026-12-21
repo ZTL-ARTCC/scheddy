@@ -36,7 +36,7 @@ const sortIntoGroups = (sessions: Session[]): SessionWithTime[][] => {
 export const getStyledSessions = (
 	sessions: Session[],
 	selectedDateISO: string,
-	backgroundByType: Record<string, string>
+	colorOf: (session: Session) => string
 ): StyledSession[] => {
 	if (sessions.length === 0) return [];
 
@@ -89,7 +89,7 @@ export const getStyledSessions = (
 					`z-index: ${columnIndex}`,
 					`height: ${findHeight(selectedDateISO, session.start, session.end)}rem`,
 					`top: ${findMargin(selectedDateISO, session.start)}rem`,
-					`background-color: ${backgroundByType[session.sessionType.id]}`
+					`background-color: ${colorOf(session)}`
 				])
 			};
 		});
