@@ -66,7 +66,7 @@
 		</Popover.Root>
 		<Button onclick={addException}>Add override &rarr;</Button>
 	</div>
-	{#each Object.keys($formData.exceptions) as dateId}
+	{#each Object.keys($formData.exceptions).sort() as dateId}
 		<SpecificDateAvailabilityControl dayId={dateId} {form} />
 	{/each}
 </div>

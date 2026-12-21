@@ -14,7 +14,7 @@
 		Specific dates to override availability for a specific day.
 	</p>
 
-	{#each Object.keys(data.exceptions) as dateId}
+	{#each Object.keys(data.exceptions).sort() as dateId}
 		<SpecificDateAvailabilityControl dayId={dateId} {data} />
 	{:else}
 		<div class="items-center flex flex-col">
