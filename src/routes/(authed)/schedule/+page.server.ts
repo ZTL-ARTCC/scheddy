@@ -1,11 +1,11 @@
 import type { PageServerLoad, Actions } from './$types';
 import { loadUserData } from '$lib/userInfo';
-import { ROLE_MENTOR, ROLE_STUDENT, roleString } from '$lib/utils';
+import { ROLE_MENTOR, ROLE_STUDENT, ratingIdLookup, roleString } from '$lib/utils';
 import { roleOf } from '$lib';
 import { db } from '$lib/server/db';
 import { sessions, sessionTypes, users } from '$lib/server/db/schema';
-import { eq, gte, and, or, lte } from 'drizzle-orm';
-import { fail } from '@sveltejs/kit';
+import { eq, gte, and, or, lte, isNotNull } from 'drizzle-orm';
+import { fail, redirect } from '@sveltejs/kit';
 import { ulid } from 'ulid';
 import { appointment_booked } from '$lib/emails/student/appointment_booked';
 import { session_canceled } from '$lib/emails/mentor/session_canceled';
@@ -21,8 +21,33 @@ import * as ics from 'ics';
 import { serverConfig } from '$lib/config/server';
 import * as age from 'age-encryption';
 
+const swapped = serverConfig.bookings.students_set_availability;
+
+function allowedTypesOf(user: typeof users.$inferSelect): string[] {
+	return JSON.parse(user.allowedSessionTypes ?? 'null') ?? [];
+}
+
+async function studentProviders(
+	user: typeof users.$inferSelect,
+	allSessions: (typeof sessions.$inferSelect)[]
+) {
+	const withAvail = await db.select().from(users).where(isNotNull(users.mentorAvailability));
+	const maxPending = serverConfig.bookings.max_pending_sessions;
+	const now = DateTime.utc();
+	const pending = (id: number) =>
+		allSessions.filter((s) => s.student === id && DateTime.fromISO(s.start) > now).length;
+	return withAvail.filter(
+		(u) =>
+			u.id !== user.id && u.allowBookings && !(maxPending > 0 && pending(u.id) >= maxPending)
+	);
+}
+
 export const load: PageServerLoad = async ({ cookies, url }) => {
 	const { user } = (await loadUserData(cookies))!;
+
+	if (swapped && roleOf(user) < ROLE_MENTOR && !url.searchParams.has('sessionId')) {
+		redirect(307, '/availability');
+	}
 
 	const sTypes = await db
 		.select()
@@ -70,16 +95,32 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 		const id = url.searchParams.get('sessionId');
 		const session = (await db.select().from(sessions).where(eq(sessions.id, id)))[0];
 		const sessionTime = DateTime.fromISO(session.start);
-		canReschedule = sessionTime.diffNow().as('hours') > 24;
+		canReschedule = sessionTime.diffNow().as('hours') > serverConfig.bookings.cancel_window_hours;
 
-		if (!DateTime.fromISO(session.start).diffNow(['hours']).hours < 24) {
+		if (canReschedule) {
 			data.sessionType = session.type;
 			data.timezone = session.timezone;
 		}
 	}
 
+	// students (and mentors managing their own session as a student) only get availability + cancel
+	const studentAvailabilityMode =
+		swapped && (roleOf(user) < ROLE_MENTOR || url.searchParams.has('sessionId'));
+	const providerNames: Record<number, string> = {};
+
 	const maxPending = serverConfig.bookings.max_pending_sessions;
-	if (maxPending > 0 && pendingForStudent >= maxPending && !url.searchParams.has('sessionId')) {
+	if (studentAvailabilityMode) {
+		slotData = {};
+		atMaxSessions = false;
+	} else if (swapped) {
+		const providers = await studentProviders(user, allSessions);
+		for (const p of providers) {
+			const rating = ratingIdLookup(p.rating)?.short;
+			providerNames[p.id] = `${p.firstName} ${p.lastName}` + (rating ? ` (${rating})` : '');
+		}
+		slotData = slottificate(sTypes, providers, allSessions, true);
+		atMaxSessions = false;
+	} else if (maxPending > 0 && pendingForStudent >= maxPending && !url.searchParams.has('sessionId')) {
 		// don't allow the student to book any more sessions
 		slotData = {};
 		atMaxSessions = true;
@@ -99,7 +140,9 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 
 	const sessionMap: Record<string, { name: string; length: number }> = {};
 
-	const sTypesFiltered = sTypes.filter((u) => user.rating >= u.rating).filter((u) => u.bookable);
+	const sTypesFiltered = sTypes
+		.filter((u) => (swapped ? allowedTypesOf(user).includes(u.id) : user.rating >= u.rating))
+		.filter((u) => u.bookable);
 
 	for (const sessionType of sTypesFiltered) {
 		sessionMap[sessionType.id] = sessionType;
@@ -135,7 +178,11 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 		reschedule: url.searchParams.has('sessionId'),
 		oldId: url.searchParams.get('sessionId'),
 		canReschedule,
-		blocked: !user.allowBookings
+		blocked: !swapped && !user.allowBookings,
+		cancelWindowHours: serverConfig.bookings.cancel_window_hours,
+		swapped,
+		studentAvailabilityMode,
+		providerNames
 	};
 };
 
@@ -152,7 +199,12 @@ export const actions: Actions = {
 			.where(or(gte(users.role, ROLE_MENTOR), gte(users.roleOverride, ROLE_MENTOR)));
 		const allSessions = await db.select().from(sessions).where(eq(sessions.cancelled, false)); // DO *NOT* ADD ADDITIONAL CONSTRAINTS TO THIS CALL
 
-		const slotData = slottificate(sTypes, mentorsList, allSessions);
+		if (swapped && (roleOf(user) < ROLE_MENTOR || event.url.searchParams.has('sessionId'))) {
+			return fail(403);
+		}
+
+		const providers = swapped ? await studentProviders(user, allSessions) : mentorsList;
+		const slotData = slottificate(sTypes, providers, allSessions, swapped);
 
 		const timezones = getTimeZones();
 
@@ -172,7 +224,7 @@ export const actions: Actions = {
 			});
 		}
 
-		if (!user.allowBookings) return fail(403, { form });
+		if (!swapped && !user.allowBookings) return fail(403, { form });
 
 		if (!slotData[form.data.sessionType]) {
 			return setError(form, 'sessionType', 'Session type does not exist.');
@@ -197,7 +249,7 @@ export const actions: Actions = {
 				// Dump a ton of debug information, encrypt it to ZTL, and upload it for reference.
 				const debugInfo = {
 					sTypes,
-					mentorsList,
+					mentorsList: providers,
 					allSessions,
 					slotData,
 					submission: form.data,
@@ -242,7 +294,45 @@ export const actions: Actions = {
 		const interval = Interval.fromISO(slotObj.slot);
 		const start = interval.start.setZone('utc');
 
-		const mentor = (await db.select().from(users).where(eq(users.id, slotObj.mentor)))[0]!;
+		const slotUser = (await db.select().from(users).where(eq(users.id, slotObj.mentor)))[0]!;
+		const mentor = swapped ? user : slotUser;
+		const student = swapped ? slotUser : user;
+		const formTz = form.data.timezone as string;
+		const studentTz = swapped ? (student.timezone ?? formTz) : formTz;
+		// the form timezone is the booking mentor's own when swapped
+		const mentorTz = swapped ? (mentor.timezone ?? formTz) : mentor.timezone;
+
+		if (swapped) {
+			if (!student.allowBookings) {
+				return setError(form, 'slot', 'This student is not permitted to be booked at this time.');
+			}
+			if (!allowedTypesOf(user).includes(form.data.sessionType as string)) {
+				return setError(form, 'sessionType', 'You are not allowed to teach this session type.');
+			}
+			const lengthOf = (typeId: string) => sTypes.find((t) => t.id === typeId)?.length ?? 0;
+			const mentorBusy = allSessions.some((s) => {
+				if (s.mentor !== user.id && s.student !== user.id) return false;
+				const sStart = DateTime.fromISO(s.start);
+				return Interval.fromDateTimes(sStart, sStart.plus({ minutes: lengthOf(s.type) })).overlaps(
+					interval
+				);
+			});
+			if (mentorBusy) {
+				return setError(form, 'slot', 'You already have a session at this time.');
+			}
+			const maxPending = serverConfig.bookings.max_pending_sessions;
+			const now = DateTime.utc();
+			const pending = allSessions.filter(
+				(s) => s.student === student.id && DateTime.fromISO(s.start) > now
+			).length;
+			if (maxPending > 0 && pending >= maxPending) {
+				return setError(
+					form,
+					'slot',
+					'This student already has the maximum number of pending sessions.'
+				);
+			}
+		}
 
 		let duration = 0;
 		let typename = '';
@@ -253,8 +343,8 @@ export const actions: Actions = {
 				if (!typ.bookable) {
 					return setError(form, 'sessionType', 'Facility policy does not currently allow this session type to be booked. Please reload the page.');
 				}
-				if (user.rating < typ.rating) {
-					return setError(form, 'sessionType', 'You do not hold the rating necessary to book this session type. Please reload the page.');
+				if (student.rating < typ.rating) {
+					return setError(form, 'sessionType', swapped ? 'This student does not hold the rating necessary for this session type. Please reload the page.' : 'You do not hold the rating necessary to book this session type. Please reload the page.');
 				}
 			}
 		}
@@ -272,8 +362,8 @@ export const actions: Actions = {
 			: null;
 
 		const studentEmailContent = appointment_booked({
-			startTime: start.setZone(form.data.timezone),
-			timezone: form.data.timezone,
+			startTime: start.setZone(studentTz),
+			timezone: studentTz,
 			mentorName: mentor.firstName + ' ' + mentor.lastName,
 			duration,
 			sessionId: id,
@@ -291,9 +381,9 @@ export const actions: Actions = {
 		}
 
 		const mentorEmailContent = new_session({
-			startTime: start.setZone(mentor.timezone),
-			timezone: mentor.timezone,
-			studentName: user.firstName + ' ' + user.lastName,
+			startTime: start.setZone(mentorTz),
+			timezone: mentorTz,
+			studentName: student.firstName + ' ' + student.lastName,
 			duration,
 			sessionId: id,
 			type: typename,
@@ -305,11 +395,11 @@ export const actions: Actions = {
 		if (oldId == undefined) {
 			await db.insert(sessions).values({
 				id,
-				mentor: slotObj.mentor,
-				student: user.id,
+				mentor: mentor.id,
+				student: student.id,
 				start: start.toISO(),
 				type: form.data.sessionType,
-				timezone: form.data.timezone,
+				timezone: studentTz,
 				createdBy: user.id,
 				createdAt: DateTime.now().toISO()
 			});
@@ -332,7 +422,7 @@ export const actions: Actions = {
 					startInputType: 'utc',
 					duration: { hours: Math.floor(duration / 60), minutes: duration % 60 },
 					title: `${serverConfig.facility.name_public} Training Session`,
-					description: `${typename} with ${mentor.firstName} ${mentor.lastName} and ${user.firstName} ${user.lastName}`,
+					description: `${typename} with ${mentor.firstName} ${mentor.lastName} and ${student.firstName} ${student.lastName}`,
 					url: serverConfig.site.base_public
 				},
 				// eslint-disable-next-line
@@ -345,53 +435,67 @@ export const actions: Actions = {
 			);
 		})) as string;
 
-		try {
-			await sendEmail(
-				user.email,
+		const sendStudentEmail = () =>
+			sendEmail(
+				student.email,
 				`Appointment ${oldId ? 'updated' : 'booked'} - ` +
-					start.setZone(form.data.timezone).toLocaleString(DateTime.DATETIME_HUGE),
+					start.setZone(studentTz).toLocaleString(DateTime.DATETIME_HUGE),
 				studentEmailContent.raw,
 				studentEmailContent.html,
 				icsEvent
 			);
-
-			await sendEmail(
+		const sendMentorEmail = () =>
+			sendEmail(
 				mentor.email,
 				`Session ${oldSessionData?.mentor?.id === slotObj.mentor ? 'updated' : 'booked'} - ` +
-					start.setZone(mentor.timezone).toLocaleString(DateTime.DATETIME_HUGE),
+					start.setZone(mentorTz).toLocaleString(DateTime.DATETIME_HUGE),
 				mentorEmailContent.raw,
 				mentorEmailContent.html,
 				icsEvent
 			);
 
-			if (oldSessionData && oldSessionData.mentor && oldSessionData.mentor?.id !== slotObj.mentor) {
-				const oldMentorEmailContent = session_canceled({
-					startTime: DateTime.fromISO(oldSessionData.session?.start).setZone(
-						oldSessionData.mentor.timezone
-					),
-					type: typename,
-					duration,
-					studentName: oldSessionData.student.firstName + ' ' + oldSessionData.student.lastName,
-					sessionId: oldId,
-					timezone: oldSessionData.mentor?.timezone,
-					facilityName: serverConfig.facility.name_public,
-					emailDomain: serverConfig.facility.mail_domain,
-					cancellationReason: 'Student Rescheduled',
-					cancellationUserLevel: ROLE_STUDENT
-				});
-
-				await sendEmail(
-					oldSessionData.mentor.email,
-					'Session canceled - ' +
-						DateTime.fromISO(oldSessionData.session?.start)
-							.setZone(oldSessionData.mentor.timezone)
-							.toLocaleString(DateTime.DATETIME_HUGE),
-					oldMentorEmailContent.raw,
-					oldMentorEmailContent.html
-				);
+		if (swapped) {
+			for (const send of [sendStudentEmail, sendMentorEmail]) {
+				try {
+					await send();
+				} catch (e) {
+					console.error(e);
+				}
 			}
-		} catch (e) {
-			console.error(e); // TODO: requeue these for later
+		} else {
+			try {
+				await sendStudentEmail();
+				await sendMentorEmail();
+
+				if (oldSessionData && oldSessionData.mentor && oldSessionData.mentor?.id !== slotObj.mentor) {
+					const oldMentorEmailContent = session_canceled({
+						startTime: DateTime.fromISO(oldSessionData.session?.start).setZone(
+							oldSessionData.mentor.timezone
+						),
+						type: typename,
+						duration,
+						studentName: oldSessionData.student.firstName + ' ' + oldSessionData.student.lastName,
+						sessionId: oldId,
+						timezone: oldSessionData.mentor?.timezone,
+						facilityName: serverConfig.facility.name_public,
+						emailDomain: serverConfig.facility.mail_domain,
+						cancellationReason: 'Student Rescheduled',
+						cancellationUserLevel: ROLE_STUDENT
+					});
+
+					await sendEmail(
+						oldSessionData.mentor.email,
+						'Session canceled - ' +
+							DateTime.fromISO(oldSessionData.session?.start)
+								.setZone(oldSessionData.mentor.timezone)
+								.toLocaleString(DateTime.DATETIME_HUGE),
+						oldMentorEmailContent.raw,
+						oldMentorEmailContent.html
+					);
+				}
+			} catch (e) {
+				console.error(e); // TODO: requeue these for later
+			}
 		}
 
 		return message(

@@ -14,7 +14,9 @@ export const baseConfig = {
 	},
 	bookings: {
 		max_days_ahead: 14,
-		max_pending_sessions: 2
+		max_pending_sessions: 2,
+		cancel_window_hours: 24,
+		students_set_availability: false
 	},
 	api: {
 		master_key: 'this must be overridden'

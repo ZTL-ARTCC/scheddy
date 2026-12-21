@@ -155,5 +155,5 @@ export const load: PageServerLoad = async ({ cookies, url, fetch }) => {
 
 	cookies.set('scheddy_token', utoken, { path: '/', httpOnly: false });
 
-	redirect(307, '/schedule');
+	redirect(307, serverConfig.bookings.students_set_availability ? '/availability' : '/schedule');
 };

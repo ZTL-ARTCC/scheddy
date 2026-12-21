@@ -44,7 +44,7 @@
 			{/if}
 			<DropdownMenu.Separator />
 			<DropdownMenu.Item>
-				<a href="/schedule?sessionId={id}">Cancel/Reschedule</a>
+				<a href="/schedule?sessionId={id}">{page.data.swapped ? 'Cancel' : 'Cancel/Reschedule'}</a>
 			</DropdownMenu.Item>
 		</DropdownMenu.Group>
 	</DropdownMenu.Content>

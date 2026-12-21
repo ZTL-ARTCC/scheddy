@@ -8,6 +8,7 @@ import { eq, and } from 'drizzle-orm';
 import type { PageServerLoad } from './$types';
 import type { MentorAvailability } from '$lib/availability';
 import { DateTime } from 'luxon';
+import { serverConfig } from '$lib/config/server';
 
 export const load: PageServerLoad = async ({ cookies, params }) => {
 	const { user } = (await loadUserData(cookies))!;
@@ -102,6 +103,7 @@ export const load: PageServerLoad = async ({ cookies, params }) => {
 		availability: avail,
 		allowedTypes,
 		bookableTypes,
+		swapped: serverConfig.bookings.students_set_availability,
 		typesMap,
 		mentorSessions,
 		breadcrumbs:

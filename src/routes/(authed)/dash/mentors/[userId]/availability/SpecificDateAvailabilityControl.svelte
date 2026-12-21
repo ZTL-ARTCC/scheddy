@@ -72,7 +72,7 @@
 		<Form.FieldErrors />
 	</Form.Field>
 	{#if $formData.exceptions[dayId].available}
-		<div class="flex flex-row gap-4 ml-7 mt-2">
+		<div class="flex flex-row flex-wrap sm:flex-nowrap gap-x-4 gap-y-2 sm:ml-7 mt-2">
 			<div class="flex flex-row gap-2">
 				<Form.Field {form} name="exceptions.{dayId}.start.hour">
 					<Form.Control>
@@ -151,7 +151,7 @@
 			</div>
 		</div>
 		{#each $formData.exceptions[dayId].extraRecords as record, i}
-			<div class="flex flex-row gap-4 ml-7 mt-2">
+			<div class="flex flex-row flex-wrap sm:flex-nowrap gap-x-4 gap-y-2 sm:ml-7 mt-2">
 				<div class="flex flex-row gap-2">
 					<Form.Field {form} name="exceptions.{dayId}.extraRecords[{i}].start.hour">
 						<Form.Control>
@@ -218,7 +218,7 @@
 			</div>
 		{/each}
 
-		<div class="ml-7">
+		<div class="sm:ml-7">
 			<Button
 				variant="outline"
 				onclick={() => {
@@ -234,7 +234,7 @@
 			</Button>
 		</div>
 
-		<div class="ml-7">
+		<div class="sm:ml-7">
 			<span class="text-xs text-muted-foreground"
 				>You can add times such as 25:00 to extend availability past midnight. Times to be entered
 				in 24-hour notation, <b>local time in {$formData.timezone}.</b></span

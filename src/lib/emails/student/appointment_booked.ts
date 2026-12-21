@@ -19,8 +19,16 @@ export interface AppointmentBookedProps {
 }
 
 export function appointment_booked(props: AppointmentBookedProps): EmailContent {
+	const swapped = serverConfig.bookings.students_set_availability;
 	return {
 		raw: templateOut(plaintextTemplate, {
+			bookedText: swapped
+				? `${props.mentorName} has booked a session with you. Here are the details:`
+				: 'This is your confirmation email for your upcoming session.',
+			linkLabel: swapped ? 'Cancel' : 'Cancel/Reschedule',
+			bookedReason: swapped
+				? 'a mentor has booked a session with you'
+				: 'you have booked a session',
 			startTime: props.startTime.setZone(props.timezone).toLocaleString(DateTime.DATETIME_HUGE),
 			type: props.type,
 			duration: props.duration.toString(),
@@ -29,7 +37,7 @@ export function appointment_booked(props: AppointmentBookedProps): EmailContent 
 			timezone: props.timezone,
 			link_params: props.link_params,
 			reschedule: props.reschedule ? 'rescheduled' : '',
-			reschedule_link: `${serverConfig.site.base_public}schedule/${props.link_params}`,
+			reschedule_link: `${serverConfig.site.base_public}schedule${props.link_params}`,
 			facilityName: props.facilityName,
 			emailDomain: props.emailDomain
 		}),

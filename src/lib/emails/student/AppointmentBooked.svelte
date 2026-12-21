@@ -18,7 +18,10 @@
 
 	let reschedule_link = `${serverConfig.site.base_public}schedule${link_params}`;
 	let title = reschedule ? 'Appointment updated' : 'Appointment booked';
-	let bookedText = 'This is your confirmation email for your upcoming session.';
+	const swapped = serverConfig.bookings.students_set_availability;
+	let bookedText = swapped
+		? `${mentorName} has booked a session with you. Here are the details:`
+		: 'This is your confirmation email for your upcoming session.';
 	let updatedText = 'The details for your upcoming session has changed.';
 </script>
 
@@ -30,12 +33,14 @@
 <p><b>Timezone:</b> {timezone}</p>
 <p><b>Duration:</b> {duration} minutes</p>
 <p><b>Mentor:</b> {mentorName}</p>
-<a href={reschedule_link}>Cancel/Reschedule</a>
+<a href={reschedule_link}>{swapped ? 'Cancel' : 'Cancel/Reschedule'}</a>
 
 <p>---</p>
 
 <i>Confirmation ID {sessionId}</i>
 <i
-	>You are receiving this email because you have booked a session with the {facilityName}. If you
-	believe to have received this email in error, please contact wm@{emailDomain}.</i
+	>You are receiving this email because {swapped
+		? 'a mentor has booked a session with you'
+		: 'you have booked a session'} with the {facilityName}. If you believe to have received this
+	email in error, please contact wm@{emailDomain}.</i
 >

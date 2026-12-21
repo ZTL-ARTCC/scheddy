@@ -10,9 +10,10 @@
 	import { superForm } from 'sveltekit-superforms';
 	import { DateTime, Interval } from 'luxon';
 	import { roleOf } from '$lib';
-	import { ROLE_MENTOR, ROLE_STAFF } from '$lib/utils';
+	import { cn, ROLE_MENTOR, ROLE_STAFF } from '$lib/utils';
 	import { clientConfig } from '$lib/config/client';
 	import { Button } from '$lib/components/ui/button';
+	import { Label } from '$lib/components/ui/label';
 
 	interface Props {
 		data: PageData;
@@ -39,6 +40,11 @@
 	$effect(() => {
 		$formData.timezone = DateTime.local().zoneName;
 	});
+
+	let selectedStudent = $state('');
+	const studentNames = $derived(data.providerNames as Record<string, string>);
+	const slotsOfType = (type: unknown) =>
+		(data.slotData as Record<string, { slot: string; mentor: number }[]>)[type as string] ?? [];
 </script>
 
 <div class="min-w-screen min-h-screen flex flex-col align-middle justify-center items-center">
@@ -56,7 +62,23 @@
 		</Card.Header>
 		<Card.Content>
 			{#if data.reschedule && !data.canReschedule}
-				<p>As it is within 24 hours, please contact your mentor to reschedule.</p>
+				<p>
+					As it is within {data.cancelWindowHours} hours, please contact your mentor to {data.swapped
+						? 'cancel'
+						: 'reschedule'}.
+				</p>
+			{:else if data.studentAvailabilityMode}
+				<p>
+					Mentors at {clientConfig.facility.name_public} book sessions based on your availability.
+				</p>
+				<div class="flex flex-row gap-4 mt-4">
+					{#if data.reschedule}
+						<Button href="/schedule/cancel/{data.oldId}" class="flex-1" variant="ghost"
+							>Cancel Session</Button
+						>
+					{/if}
+					<Button href="/availability" class="flex-1">Set my availability &rarr;</Button>
+				</div>
 			{:else if data.blocked}
 				<p>
 					You are not permitted to book new sessions at this time. Please contact your facility
@@ -123,50 +145,83 @@
 							<Form.FieldErrors />
 						</Form.Field>
 
-						{@const slots = data.slotData[$formData.sessionType]}
-						<Form.Field {form} name="slot">
-							<Form.Control>
-								{#snippet children({ props })}
-									<Form.Label>{data.reschedule ? 'New date' : 'Date'} & time</Form.Label>
-									<Select.Root type="single" bind:value={$formData.slot} name={props.name}>
-										<Select.Trigger {...props}>
-											{#if $formData.slot}
-												{#each slots as slot}
-													{#if `${slot.slot}@${slot.mentor}` === $formData.slot}
-														{@const interval = Interval.fromISO(slot.slot)}
-														{#if interval.start}
-															{interval.start
-																.setZone($formData.timezone)
-																.toLocaleString(DateTime.DATETIME_FULL)}
+						{@const typeSlots = slotsOfType($formData.sessionType)}
+						{#if data.swapped}
+							{@const studentIds = [...new Set(typeSlots.map((s) => String(s.mentor)))].sort(
+								(a, b) => studentNames[a].localeCompare(studentNames[b])
+							)}
+							<div class="flex flex-col gap-2">
+								<Label>Student</Label>
+								<Select.Root
+									type="single"
+									bind:value={selectedStudent}
+									onValueChange={() => ($formData.slot = '')}
+								>
+									<Select.Trigger>
+										{selectedStudent ? studentNames[selectedStudent] : 'Select a student'}
+									</Select.Trigger>
+									<Select.Content>
+										{#each studentIds as id}
+											<Select.Item value={id} label={studentNames[id]} />
+										{:else}
+											<Select.Item
+												value="__invalid__"
+												disabled
+												label="No students are available for this session type :("
+											/>
+										{/each}
+									</Select.Content>
+								</Select.Root>
+							</div>
+						{/if}
+						{@const slots = data.swapped
+							? typeSlots.filter((s) => String(s.mentor) === selectedStudent)
+							: data.slotData[$formData.sessionType]}
+						{#if !data.swapped || selectedStudent}
+							<Form.Field {form} name="slot">
+								<Form.Control>
+									{#snippet children({ props })}
+										<Form.Label>{data.reschedule ? 'New date' : 'Date'} & time</Form.Label>
+										<Select.Root type="single" bind:value={$formData.slot} name={props.name}>
+											<Select.Trigger {...props}>
+												{#if $formData.slot}
+													{#each slots as slot}
+														{#if `${slot.slot}@${slot.mentor}` === $formData.slot}
+															{@const interval = Interval.fromISO(slot.slot)}
+															{#if interval.start}
+																{interval.start
+																	.setZone($formData.timezone)
+																	.toLocaleString(DateTime.DATETIME_FULL)}
+															{/if}
 														{/if}
-													{/if}
-												{/each}
-											{:else}
-												Select a {data.reschedule ? 'new' : ''} time and date
-											{/if}
-										</Select.Trigger>
-										<Select.Content>
-											{#each slots as slot}
-												{@const interval = Interval.fromISO(slot.slot)}
-												{#if interval.start}
-													{@const label = interval.start
-														.setZone($formData.timezone)
-														.toLocaleString(DateTime.DATETIME_FULL)}
-													<Select.Item value="{slot.slot}@{slot.mentor}" {label}
-														>{label}</Select.Item
-													>
+													{/each}
+												{:else}
+													Select a {data.reschedule ? 'new' : ''} time and date
 												{/if}
-											{:else}
-												<Select.Item value="__invalid__" disabled label="No slots available :("
-													>No slots available :(</Select.Item
-												>
-											{/each}
-										</Select.Content>
-									</Select.Root>
-								{/snippet}
-							</Form.Control>
-							<Form.FieldErrors />
-						</Form.Field>
+											</Select.Trigger>
+											<Select.Content>
+												{#each slots as slot}
+													{@const interval = Interval.fromISO(slot.slot)}
+													{#if interval.start}
+														{@const label = interval.start
+															.setZone($formData.timezone)
+															.toLocaleString(DateTime.DATETIME_FULL)}
+														<Select.Item value="{slot.slot}@{slot.mentor}" {label}
+															>{label}</Select.Item
+														>
+													{/if}
+												{:else}
+													<Select.Item value="__invalid__" disabled label="No slots available :("
+														>No slots available :(</Select.Item
+													>
+												{/each}
+											</Select.Content>
+										</Select.Root>
+									{/snippet}
+								</Form.Control>
+								<Form.FieldErrors />
+							</Form.Field>
+						{/if}
 					{/if}
 
 					<!-- Step 3: Submit button -->
@@ -195,8 +250,16 @@
 			{/if}
 		</Card.Content>
 		<Card.Footer class="text-sm text-muted-foreground justify-center flex flex-col gap-2">
-			<div class="flex flex-row gap-4 text-primary font-semibold">
+			<div
+				class={cn(
+					'flex flex-row gap-4 text-primary font-semibold',
+					data.swapped && 'flex-wrap justify-center gap-y-1 whitespace-nowrap'
+				)}
+			>
 				<a class="hover:underline underline-offset-4" href="/my_sessions">My Bookings</a>
+				{#if data.swapped}
+					<a class="hover:underline underline-offset-4" href="/availability">My Availability</a>
+				{/if}
 				{#if roleOf(data.user) >= ROLE_MENTOR}
 					<a class="hover:underline underline-offset-4" href="/dash/mentors/{data.user.id}"
 						>My Schedule</a
