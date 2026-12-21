@@ -100,6 +100,17 @@ This is the real meat. We greatly appreciate code contributions. To start, the b
 
 Aside from this, work on whatever you want, and submit it via a PR. It'll be reviewed by a member of our team, and merged if it's a good fit!
 
+### Running the end-to-end tests
+
+The Playwright suite runs against a production build with every external service (VATSIM, VATUSA, SMTP, paste uploads) mocked locally. It needs the MySQL from `docker-compose.yml`:
+
+```sh
+bun run db:start
+bun run test:e2e
+```
+
+It creates and drops its own `scheddy_e2e_*` databases and never reads `.env`. Set `E2E_DB_ROOT_URL` to use a different local MySQL, and `PW_CHROMIUM_PATH` to use a system Chromium instead of `bunx playwright install chromium`. Reports land in `playwright-report/` and `coverage/` (open `coverage/index.html`).
+
 ## The paperwork
 
 Scheddy is licensed under the AGPL 3.0 license. By submitting any contributions to this repository, you agree to the terms of this license, and are releasing your changes into the public under the terms of this license.

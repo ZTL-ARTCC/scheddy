@@ -22,3 +22,9 @@ vite.config.ts.timestamp-*
 
 # Sentry Config File
 .env.sentry-build-plugin
+
+# E2E tests
+/coverage
+/coverage-v8
+/test-results
+/playwright-report
