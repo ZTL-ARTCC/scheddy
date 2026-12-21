@@ -27,6 +27,21 @@ export function mailText(m: Mail) {
 	return unQP + '\n' + b64;
 }
 
+// nodemailer RFC 2047-encodes non-ASCII subjects (e.g. ICU's U+202F before AM/PM on some Node versions)
+export function subject(m: Mail) {
+	const raw = m.raw.match(/^Subject: (.*(?:\r\n[ \t].*)*)/m)![1].replace(/\r\n[ \t]/g, ' ');
+	return raw.replace(/=\?UTF-8\?([QB])\?([^?]*)\?=\s*/gi, (_, enc: string, s: string) =>
+		enc.toUpperCase() === 'B'
+			? Buffer.from(s, 'base64').toString('utf8')
+			: Buffer.from(
+					s
+						.replace(/_/g, ' ')
+						.replace(/=([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))),
+					'latin1'
+				).toString('utf8')
+	);
+}
+
 export interface ActionResult {
 	type: 'success' | 'failure' | 'redirect' | 'error';
 	status: number;

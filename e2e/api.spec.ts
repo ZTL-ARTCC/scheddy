@@ -1,4 +1,4 @@
-import { test, expect, U, T, S, onlyOff, mailText } from './fixtures';
+import { test, expect, U, T, S, onlyOff, subject } from './fixtures';
 import { DateTime } from 'luxon';
 
 test.beforeEach(({ swapped }) => onlyOff(swapped));
@@ -110,7 +110,7 @@ test('sendReminderEmails reminds sessions within 24h once', async ({ api, db, ma
 	expect(await r.json()).toEqual({ ok: true });
 	const m = await mail.wait(1);
 	expect(m[0].to).toEqual(['obs@example.com']);
-	expect(mailText(m[0])).toContain('Session reminder - ');
+	expect(subject(m[0])).toMatch(/^Session reminder - /);
 	const [rows] = (await db.query('SELECT id FROM session WHERE reminded=1 ORDER BY id')) as any;
 	expect(rows.map((x: any) => x.id).sort()).toEqual([S.past.id, S.soon.id].sort());
 	await api('/api/sendReminderEmails');
