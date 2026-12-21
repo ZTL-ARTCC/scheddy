@@ -6,6 +6,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
 	plugins: [
 		sentrySvelteKit({
+			// load wrappers hide the real modules from e2e coverage
+			autoInstrument: process.env.SCHEDDY_E2E_BUILD !== 'true',
 			sourceMapsUploadOptions: {
 				org: 'ztl-artcc',
 				project: 'scheddy'

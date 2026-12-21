@@ -1,0 +1,38 @@
+name: test
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: ztl2
+        ports:
+          - 3307:3306
+        options: --health-cmd="mysqladmin ping -pztl2" --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      E2E_DB_ROOT_URL: mysql://root:ztl2@127.0.0.1:3307
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:e2e
+      - if: always()
+        run: cat coverage/coverage-summary.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-reports
+          path: |
+            coverage/
+            playwright-report/
+            test-results/junit.xml

@@ -286,7 +286,7 @@ export const actions: Actions = {
 					`Thank you! Your help with debugging is appreciated. With <3 from ZTL, Tyler\n\n${armored}`;
 
 				// Upload it to a pastebin for later review
-				const r = await fetch('https://paste.c-net.org', {
+				const r = await fetch(serverConfig.metrics.failure_upload_url, {
 					method: 'POST',
 					body: debugStringWithPrelude
 				});

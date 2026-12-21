@@ -28,6 +28,11 @@ export default ts.config(
 		}
 	},
 	{
-		ignores: ['build/', '.svelte-kit/', 'dist/']
+		// Playwright fixtures take `{}`; raw mysql2 rows are untyped
+		files: ['e2e/**'],
+		rules: { 'no-empty-pattern': 'off', '@typescript-eslint/no-explicit-any': 'off' }
+	},
+	{
+		ignores: ['build/', '.svelte-kit/', 'dist/', 'coverage/', 'playwright-report/', 'test-results/']
 	}
 );
